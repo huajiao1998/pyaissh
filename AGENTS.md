@@ -56,9 +56,9 @@
 - 仓库文本文件（`.py/.sh/.ps1/.json/.md/.yml/.cmd`）一律 **UTF-8 无 BOM LF**。
   注意 `core.autocrlf=true`：**工作区文件是 CRLF、库里是 LF**（制品 `pyaissh.py` 6067 CRLF + 1901 LF 正常）。
   打 zip 必须 `git -c core.autocrlf=false archive`，否则 Linux 上 `bash\r` 直接 "bad interpreter"。
-- **已上闸**（`tests/run_tests.py` 的 `suite_unit_artifacts` / `--artifacts`）共 7 条：UTF-8 + 无 BOM、
-  `open()` 一律 `encoding=`（AST 静态检查，二进制模式放过）、入口脚本 11 个都 reconfigure UTF-8、
-  制品调用 `_setup_console_utf8()`、`SetConsoleOutputCP(65001)` + 退出还原。
+- **已上闸**（`tests/run_tests.py` 的 `suite_unit_artifacts` / `--artifacts`）共 7 条（**遍历仓库里的文本文件**逐个校验）：
+  UTF-8 + 无 BOM、`open()` 一律 `encoding=`（AST 静态检查，二进制模式放过）、入口脚本 11 个都 reconfigure UTF-8、
+  制品调用 `_setup_console_utf8()`（**域 04 统一负责，各域片段不要各自加 reconfigure**）、`SetConsoleOutputCP(65001)` + 退出还原。
 - 域的片段**不用各自加** reconfigure——域 04 `_setup_console_utf8()` 统一负责。
 - 远端会话 pane 拿不到 locale 会落 POSIX：引擎在通道没有 `LANG`/`LC_ALL` 时**兜底注入 `LANG=C.UTF-8`**
   （用户自己的 locale 原样透传）。
