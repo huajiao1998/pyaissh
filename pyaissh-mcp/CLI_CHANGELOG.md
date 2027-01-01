@@ -1156,3 +1156,35 @@
   `version`/`action`/`duration_ms`；无字段删除、无改名。
 - 行为变化只发生在**失败判定变严**与**多出一条告警**：源变了不再静默续传、串行传输核对落地
   字节数、`--offset` 越界会告警。正常路径的输出与退出码不变。
+
+## [2.5.6] - 2027-01-02
+
+### 新增
+- **默认跳板 `PYAISSH_JUMP`**：在 `.env`（或进程环境变量）里设
+  `PYAISSH_JUMP=user@host[:port]`（也支持 `@别名`，如 `PYAISSH_JUMP=@bastion`）后，
+  **每次调用即使不写 `--jump` 也会自动先连这个跳板、再由它隧道连目标主机**——
+  不用在每条命令、每个子命令里重复 `--jump`。对 `exec` / `exec --detach` / `log` /
+  `upload` / `download` / `session` / `test` / `ls` 等所有走连接的命令生效。
+  - **优先级**：`--jump` 显式传参 > `PYAISSH_JUMP`；两者都没有才直连目标。
+  - `PYAISSH_JUMP` 留空或删除 = 恢复直连目标。
+  - 地址语法与 `--jump` 完全相同：`[user@]host[:port]` 或 `@别名`（别名复用
+    `PYAISSH_HOST_<名称>` 及其专属凭据）；跳板凭据按原有优先级链：
+    `PYAISSH_JUMP_KEY` / `PYAISSH_JUMP_PASSWORD`，密码未配置时回退 `PYAISSH_PASSWORD`。
+  - 走默认跳板时 stderr 打一行 `[JUMP] 未传 --jump，使用默认跳板 PYAISSH_JUMP=…`，
+    便于确认本次连接走的是默认跳板。**不新增 JSON 字段，也不进 `warnings`**。
+  - 给了跳板凭据（`--jump-password` / `--jump-key` / `PYAISSH_JUMP_PASSWORD` /
+    `PYAISSH_JUMP_KEY`）却既没 `--jump` 也没配 `PYAISSH_JUMP` 时，仍打 WARN「已忽略」。
+
+### 文档
+- `.env.example`：跳板机一节新增 `PYAISSH_JUMP=` 样例与说明（`pyaissh-mcp/.env.example` 同步）；
+- `SKILL.md` 的跳板机一节、`docs/jump.md`（新增「默认跳板」一节）、`docs/setup.md`
+  的「其他环境变量」补齐 `PYAISSH_JUMP` 的语义与优先级；
+- `--jump` 的 `--help` 与 `pyaissh.py` 顶部「环境变量」清单同步写明该变量；
+- MCP 层：`jump` 参数说明写明「留空时用 `PYAISSH_JUMP`（默认跳板），都未设置 = 直连目标」，
+  `pyaissh-mcp/README.md` 的 `.env` 样例补 `PYAISSH_JUMP=`。
+
+### 影响面
+- 已有调用方：未设 `PYAISSH_JUMP` 时行为与 2.5.5 完全一致（直连目标，除非传了 `--jump`）。
+- 设了 `PYAISSH_JUMP` 后，所有未显式传 `--jump` 的连接都会改走该跳板（这是本功能的预期效果）；
+  需要临时直连目标的调用方，把 `.env` / 环境变量里的 `PYAISSH_JUMP` 清空即可（没有命令行关闭开关）。
+- 本次不改 JSON 字段、不改既有参数、不改错误类型与退出码。
