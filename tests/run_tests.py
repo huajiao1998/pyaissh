@@ -1118,6 +1118,74 @@ def suite_unit_artifacts(s):
     s.check("stdin：`cat <文件>` 不误报（有参数就不是读 stdin）", _r8[0] is not None
             and not any("stdin 恒为 EOF" in w for w in _r8[1]), repr(_r8[1])[:120])
 
+    # ---- 默认跳板 PYAISSH_JUMP（2027-01，用户要求：.env 配好跳板后每次自动走）----
+    def _nsj(**kw):
+        _d = dict(jump=None, jump_password=None, jump_key=None, timeout=None,
+                  strict=False, user=None)
+        _d.update(kw)
+        return _ap.Namespace(**_d)
+
+    _jkeys = ("PYAISSH_JUMP", "PYAISSH_JUMP_PASSWORD", "PYAISSH_JUMP_KEY",
+              "PYAISSH_HOST_BASTION", "PYAISSH_PASSWORD")
+    _saved = {k: os.environ.get(k) for k in _jkeys}
+    try:
+        for _k in _jkeys:
+            os.environ.pop(_k, None)
+        s.check("默认跳板：未设 PYAISSH_JUMP 且未传 --jump → 无跳板（直连）",
+                m.resolve_jump(_nsj(), "root") is None)
+        os.environ["PYAISSH_JUMP"] = "root@1.2.3.4:2222"
+        _rj = m.resolve_jump(_nsj(), "root")
+        s.check("默认跳板：PYAISSH_JUMP=root@1.2.3.4:2222 → 未传 --jump 也走它",
+                bool(_rj) and _rj.get("host") == "1.2.3.4" and _rj.get("port") == 2222
+                and _rj.get("user") == "root", repr(_rj))
+        _rj2 = m.resolve_jump(_nsj(jump="root@5.6.7.8:2200"), "root")
+        s.check("默认跳板：--jump 显式传参优先于 PYAISSH_JUMP",
+                bool(_rj2) and _rj2.get("host") == "5.6.7.8" and _rj2.get("port") == 2200,
+                repr(_rj2))
+        os.environ["PYAISSH_JUMP"] = "   "
+        s.check("默认跳板：PYAISSH_JUMP 空白 = 未设（直连）",
+                m.resolve_jump(_nsj(), "root") is None)
+        os.environ["PYAISSH_HOST_BASTION"] = "bastion@9.9.9.9:2200"
+        os.environ["PYAISSH_JUMP"] = "@bastion"
+        _rj3 = m.resolve_jump(_nsj(), "root")
+        s.check("默认跳板：PYAISSH_JUMP 支持 @别名",
+                bool(_rj3) and _rj3.get("host") == "9.9.9.9"
+                and _rj3.get("user") == "bastion" and _rj3.get("port") == 2200,
+                repr(_rj3))
+        # 默认跳板生效时，跳板凭据应被使用，且不误报"未提供 --jump，已忽略"
+        os.environ["PYAISSH_JUMP"] = "root@1.2.3.4:2222"
+        os.environ["PYAISSH_JUMP_PASSWORD"] = "jpw"
+        m._CONN_WARNINGS.clear()
+        _rj4 = m.resolve_jump(_nsj(), "root")
+        s.check("默认跳板：跳板凭据生效且不误报「未提供 --jump，已忽略」",
+                bool(_rj4) and _rj4.get("password") == "jpw"
+                and not any("已忽略" in w for w in m._CONN_WARNINGS),
+                "warnings=%r" % (m._CONN_WARNINGS,))
+    finally:
+        for _k in _jkeys:
+            if _saved.get(_k) is None:
+                os.environ.pop(_k, None)
+            else:
+                os.environ[_k] = _saved[_k]
+        m._CONN_WARNINGS.clear()
+
+    # 端到端：CLI 进程（真实参数解析）在 PYAISSH_JUMP 下自动先连跳板
+    _jev = dict(os.environ)
+    _jev["PYAISSH_JUMP"] = "root@127.0.0.1:1"
+    _jev["PYAISSH_PASSWORD"] = ""
+    _jev.pop("PYAISSH_JUMP_PASSWORD", None)
+    _pje = subprocess.run([sys.executable, "-B", _bin(), "exec", "root@127.0.0.2:22",
+                           "--cmd", "echo hi"],
+                          capture_output=True, text=True, encoding="utf-8",
+                          errors="replace", timeout=60, cwd=_REPO, env=_jev)
+    _jie = _last_json(_pje) or {}
+    _jemsg = _jie.get("message") or ""
+    s.check("默认跳板：CLI 端到端——不传 --jump 时真的先连跳板",
+            "使用默认跳板" in (_pje.stderr or "")
+            and "PYAISSH_JUMP=root@127.0.0.1:1" in (_pje.stderr or "")
+            and "跳板机" in _jemsg and _jie.get("ok") is False,
+            "stderr尾=%r json=%r" % ((_pje.stderr or "")[-160:], repr(_jie)[:200]))
+
 
 # ============================================================
 # 测试集 4：unit host add/remove/list 闭环（v2.1.4 自动化）

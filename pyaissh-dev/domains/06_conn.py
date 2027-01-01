@@ -154,12 +154,19 @@ def resolve_jump(args, target_user=None):
     """解析跳板机连接参数，返回 conn dict 或 None（无跳板时）。
 
     target_user：已解析的目标用户（别名 @name 展开后），跳板缺 user 时回退用它。
+    默认跳板：未传 --jump 时读 PYAISSH_JUMP（.env 或进程 env）作为跳板地址；
+    优先级 --jump > PYAISSH_JUMP，留空/未设 = 无跳板（2027-01 加，用户要求）。
     """
-    if not args.jump:
+    jump_target = args.jump or (os.environ.get("PYAISSH_JUMP") or "").strip()
+    if not jump_target:
         if (args.jump_password or args.jump_key
                 or os.environ.get("PYAISSH_JUMP_PASSWORD") or os.environ.get("PYAISSH_JUMP_KEY")):
-            log("[WARN] 指定了跳板凭据（--jump-password/--jump-key/PYAISSH_JUMP_*）但未提供 --jump，已忽略")
+            log("[WARN] 指定了跳板凭据（--jump-password/--jump-key/PYAISSH_JUMP_*）但未提供 --jump"
+                "（也未配置 PYAISSH_JUMP），已忽略")
         return None
+    if not args.jump:
+        # 走的是 env/.env 的默认跳板：打一行可见日志便于确认生效（不建字段、不进 warnings）
+        log("[JUMP] 未传 --jump，使用默认跳板 PYAISSH_JUMP=%s" % jump_target)
     if args.jump_password:
         # 密码走命令行参数会进进程参数表（本地 ps 可见、宿主/AI 的调用记录也会带上）。
         # 只提示不断行动（参数仍是第一优先，显式覆盖 env 是有意的），给不想留痕的场景一条干净路。
@@ -173,7 +180,6 @@ def resolve_jump(args, target_user=None):
         log("[WARN] " + _msg)
     j_user = None
     j_alias = None
-    jump_target = args.jump
     if jump_target.startswith("@"):
         # 跳板机也支持 @别名（与 target 同一套 PYAISSH_HOST_* 配置）。
         # 不展开的话 "@bastion" 会被当字面主机名去连，报 DNS 失败极具误导性

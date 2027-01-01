@@ -16,6 +16,7 @@
     PYAISSH_KEY       私钥路径（env 形式，优先级等同 --key，高于 PYAISSH_PASSWORD）
     PYAISSH_PASSWORD  默认密码
     PYAISSH_JUMP_KEY / PYAISSH_JUMP_PASSWORD   跳板机私钥 / 密码（密码未配置时回退 PYAISSH_PASSWORD，v1.4.9）
+    PYAISSH_JUMP=user@host[:port]            默认跳板机（未传 --jump 时使用，支持 @别名；留空=直连）
     PYAISSH_HOST_<名称>=user@host:port      主机别名，target 写 @名称 即可引用；
         可配 PYAISSH_HOST_<名称>_PASSWORD / PYAISSH_HOST_<名称>_KEY 作为该主机专属凭据
     PYAISSH_ALLOW_CWD_ENV=1                 显式允许加载工作目录 .env（默认不加载，

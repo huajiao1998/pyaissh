@@ -16,6 +16,7 @@
     PYAISSH_KEY       私钥路径（env 形式，优先级等同 --key，高于 PYAISSH_PASSWORD）
     PYAISSH_PASSWORD  默认密码
     PYAISSH_JUMP_KEY / PYAISSH_JUMP_PASSWORD   跳板机私钥 / 密码（密码未配置时回退 PYAISSH_PASSWORD，v1.4.9）
+    PYAISSH_JUMP=user@host[:port]            默认跳板机（未传 --jump 时使用，支持 @别名；留空=直连）
     PYAISSH_HOST_<名称>=user@host:port      主机别名，target 写 @名称 即可引用；
         可配 PYAISSH_HOST_<名称>_PASSWORD / PYAISSH_HOST_<名称>_KEY 作为该主机专属凭据
     PYAISSH_ALLOW_CWD_ENV=1                 显式允许加载工作目录 .env（默认不加载，
@@ -1332,12 +1333,19 @@ def resolve_jump(args, target_user=None):
     """解析跳板机连接参数，返回 conn dict 或 None（无跳板时）。
 
     target_user：已解析的目标用户（别名 @name 展开后），跳板缺 user 时回退用它。
+    默认跳板：未传 --jump 时读 PYAISSH_JUMP（.env 或进程 env）作为跳板地址；
+    优先级 --jump > PYAISSH_JUMP，留空/未设 = 无跳板（2027-01 加，用户要求）。
     """
-    if not args.jump:
+    jump_target = args.jump or (os.environ.get("PYAISSH_JUMP") or "").strip()
+    if not jump_target:
         if (args.jump_password or args.jump_key
                 or os.environ.get("PYAISSH_JUMP_PASSWORD") or os.environ.get("PYAISSH_JUMP_KEY")):
-            log("[WARN] 指定了跳板凭据（--jump-password/--jump-key/PYAISSH_JUMP_*）但未提供 --jump，已忽略")
+            log("[WARN] 指定了跳板凭据（--jump-password/--jump-key/PYAISSH_JUMP_*）但未提供 --jump"
+                "（也未配置 PYAISSH_JUMP），已忽略")
         return None
+    if not args.jump:
+        # 走的是 env/.env 的默认跳板：打一行可见日志便于确认生效（不建字段、不进 warnings）
+        log("[JUMP] 未传 --jump，使用默认跳板 PYAISSH_JUMP=%s" % jump_target)
     if args.jump_password:
         # 密码走命令行参数会进进程参数表（本地 ps 可见、宿主/AI 的调用记录也会带上）。
         # 只提示不断行动（参数仍是第一优先，显式覆盖 env 是有意的），给不想留痕的场景一条干净路。
@@ -1351,7 +1359,6 @@ def resolve_jump(args, target_user=None):
         log("[WARN] " + _msg)
     j_user = None
     j_alias = None
-    jump_target = args.jump
     if jump_target.startswith("@"):
         # 跳板机也支持 @别名（与 target 同一套 PYAISSH_HOST_* 配置）。
         # 不展开的话 "@bastion" 会被当字面主机名去连，报 DNS 失败极具误导性
@@ -7887,7 +7894,8 @@ def build_parser():
         p.add_argument("--strict", action="store_true", help="严格校验 host key (默认 auto-add)")
         # 跳板机参数
         p.add_argument("--jump", metavar="[user@]host[:port]",
-                       help="跳板机地址，通过它隧道连目标 (如 root@1.2.3.4:2222)")
+                       help="跳板机地址，通过它隧道连目标 (如 root@1.2.3.4:2222)；"
+                            "未传时读 PYAISSH_JUMP 环境变量/.env（默认跳板），同样支持 @别名")
         p.add_argument("--jump-password", dest="jump_password",
                        help="跳板机密码 (跳板机认证独立于目标机)")
         p.add_argument("--jump-key", dest="jump_key",

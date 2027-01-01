@@ -214,7 +214,8 @@ def build_parser():
         p.add_argument("--strict", action="store_true", help="严格校验 host key (默认 auto-add)")
         # 跳板机参数
         p.add_argument("--jump", metavar="[user@]host[:port]",
-                       help="跳板机地址，通过它隧道连目标 (如 root@1.2.3.4:2222)")
+                       help="跳板机地址，通过它隧道连目标 (如 root@1.2.3.4:2222)；"
+                            "未传时读 PYAISSH_JUMP 环境变量/.env（默认跳板），同样支持 @别名")
         p.add_argument("--jump-password", dest="jump_password",
                        help="跳板机密码 (跳板机认证独立于目标机)")
         p.add_argument("--jump-key", dest="jump_key",

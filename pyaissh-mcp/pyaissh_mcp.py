@@ -314,7 +314,7 @@ _AUTH_PROPS = {
     "key": {"type": "string", "description": "私钥文件路径（优先于密码）"},
     "port": {"type": "integer", "description": "端口，默认 22（target 内嵌 :端口 优先级低于此参数）"},
     "timeout": {"type": "integer", "description": "连接超时秒数，默认 10"},
-    "jump": {"type": "string", "description": "跳板机 [user@]host[:port]（也支持 @别名）"},
+    "jump": {"type": "string", "description": "跳板机 [user@]host[:port]（也支持 @别名）；留空时用环境变量 PYAISSH_JUMP（默认跳板），都未设 = 直连目标"},
     "jump_password": {"type": "string", "description": "跳板机密码"},
     "jump_key": {"type": "string", "description": "跳板机私钥路径"},
 }

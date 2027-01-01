@@ -49,6 +49,7 @@ This directory is a **self-contained bundle** (drop it anywhere and it runs; it 
 PYAISSH_PASSWORD=<你的默认密码>
 PYAISSH_SUDO_PASSWORD=<普通用户的 sudo 密码，可选>
 PYAISSH_HOST_PROD=<user>@<host>:<port>      # 之后工具里用 target: "@PROD"
+PYAISSH_JUMP=<user>@<host>:<port>            # 默认跳板：留空不配 = 直连目标；配了之后每次自动经它连目标
 ```
 
 **为什么凭据走 `.env` 而不是 MCP 配置的 `env`**：

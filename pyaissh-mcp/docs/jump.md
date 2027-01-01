@@ -17,3 +17,10 @@ python3 pyaissh.py exec root@10.0.0.5 --jump @bastion --cmd 'hostname'   # 跳�
 - `--jump` 里不写用户名（如 `--jump 1.2.3.4:2222`）时回退用**目标机用户名**（与 `-u`/`PYAISSH_USER` 同源）
 - 跳板机自身认证/连接失败的错误 message 带 `[跳板机 user@host]` 前缀（注意：错误 JSON 的定位字段 `host`/`user`/`port` 仍是目标机，需靠 message 前缀区分失败对象）
 - 跳板 + 大文件并行分片下载：只建 **1 条**跳板 SSH，k 个分片各开一条 direct-tcpip 隧道共享它
+
+## 默认跳板（`.env` / 环境变量 `PYAISSH_JUMP`）
+
+- 在 `.env`（或进程环境变量）里设 `PYAISSH_JUMP=user@host[:port]`（或 `@别名`）后，**所有连接自动经该跳板**：每次调用不写 `--jump` 也会先连跳板、再由跳板隧道连目标，等价于把 `--jump <值>` 写进每次调用。
+- 优先级：**`--jump` 显式传参 > `PYAISSH_JUMP`**；两者都没有才直连目标。地址语法与 `--jump` 完全相同（`[user@]host[:port]` 或 `@别名`），跳板凭据仍按上面那条优先级链。
+- 留空或删除该变量即恢复直连。生效时 stderr 打一行 `[JUMP] 未传 --jump，使用默认跳板 PYAISSH_JUMP=…`，便于确认本次走的是默认跳板（不改 JSON 字段，也不进 `warnings`）。
+- 给了跳板凭据（`--jump-password`/`--jump-key`/`PYAISSH_JUMP_PASSWORD`/`PYAISSH_JUMP_KEY`）却既没 `--jump` 也没配 `PYAISSH_JUMP` 时，仍然打 WARN「已忽略」。

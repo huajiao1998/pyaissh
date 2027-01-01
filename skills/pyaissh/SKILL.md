@@ -146,7 +146,7 @@ python3 pyaissh.py exec @prod --cmd 'df -h'                       # 之后用 @�
 ```bash
 python3 pyaissh.py exec root@10.0.0.5 --jump root@1.2.3.4:2222 --cmd 'hostname'
 ```
-跳板密码未配置时自动回退 `PYAISSH_PASSWORD`（v1.4.9 起，仅密码不回落）；跳板也支持 `@别名`；凭据优先级、错误前缀、分片共享隧道见 **docs/jump.md**
+跳板密码未配置时自动回退 `PYAISSH_PASSWORD`（v1.4.9 起，仅密码不回落）；跳板也支持 `@别名`；**默认跳板**：`.env`/环境变量里设 `PYAISSH_JUMP=user@host[:port]`（或 `@别名`）后，不传 `--jump` 也会自动经它连目标（`--jump` 显式传的优先）；凭据优先级、错误前缀、分片共享隧道见 **docs/jump.md**
 
 ## 安全规则
 
